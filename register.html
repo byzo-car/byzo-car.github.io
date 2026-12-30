@@ -24,10 +24,10 @@ h2{margin-top:36px}
 <input name="client_secret" type="password" autocomplete="off" placeholder="App secret">
 <button type="submit">קבל טוקן מ־Tesla</button>
 </form>
-<h2>צעד 2: רישום</h2>
-<p>חזור לדף הזה, הדבק כאן את הטוקן שהעתקת ולחץ. הטוקן נשלח רק ל־Tesla ולא נשמר.</p>
-<textarea id="token" rows="4" placeholder="access_token"></textarea>
-<button id="go">רשום אצל Tesla</button>
+<h2>צעד 2: חילוץ הטוקן</h2>
+<p>בדף של Tesla לחץ לחיצה ארוכה על הטקסט, בחר הכל והעתק. חזור לדף הזה, הדבק כאן את כל הטקסט ולחץ. הדף יחלץ את הטוקן לבד ויעתיק אותו, ואז הדבק אותו בכרטיס המאובטח של Muse בתיבת API Key.</p>
+<textarea id="token" rows="4" placeholder="הדבק כאן את כל הטקסט מדף Tesla"></textarea>
+<button id="go">חלץ והעתק את הטוקן</button>
 <div id="out">ממתין</div>
 <script>
 const out = document.getElementById("out");
@@ -35,20 +35,14 @@ document.getElementById("go").onclick = async () => {
   let token = document.getElementById("token").value.trim();
   const m = token.match(/"access_token"\s*:\s*"([^"]+)"/);
   if (m) token = m[1];
-  if (!token) { out.textContent = "No token entered"; return; }
-  out.textContent = "Registering domain...";
+  if (!token || token.includes("{")) { out.textContent = "לא נמצא טוקן בטקסט. הדבק את כל הטקסט מדף Tesla ונסה שוב."; return; }
   try {
-    const r = await fetch("https://fleet-api.prd.na.vn.cloud.tesla.com/api/1/partner_accounts", {
-      method: "POST",
-      headers: {"Content-Type": "application/json", "Authorization": "Bearer " + token},
-      body: JSON.stringify({domain: "byzo-car.github.io"})
-    });
-    const rj = await r.json().catch(() => ({}));
-    document.getElementById("token").value = "";
-    out.textContent = "Register HTTP " + r.status + "\n" + JSON.stringify(rj) +
-      (r.ok ? "\nSUCCESS. Tell Muse it worked." : "\nFAILED. Send Muse this result text only.");
+    await navigator.clipboard.writeText(token);
+    out.textContent = "הטוקן הועתק. עכשיו הדבק אותו בכרטיס המאובטח של Muse בתיבת API Key ולחץ Add.";
   } catch (e) {
-    out.textContent = "Error: " + e.message + "\nSend Muse this result text only.";
+    out.textContent = "החילוץ הצליח אבל ההעתקה האוטומטית נכשלה. סמן את הטקסט בתיבה והעתק ידנית.";
+    document.getElementById("token").value = token;
+    document.getElementById("token").select();
   }
 };
 </script>
