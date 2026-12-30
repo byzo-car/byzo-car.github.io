@@ -6,54 +6,49 @@
 <title>רישום חיבור Tesla</title>
 <style>
 body{font-family:-apple-system,system-ui,sans-serif;max-width:560px;margin:40px auto;padding:0 20px;line-height:1.6}
-input{width:100%;padding:14px;font-size:16px;box-sizing:border-box;border:1px solid #999;border-radius:10px}
+input,textarea{width:100%;padding:14px;font-size:16px;box-sizing:border-box;border:1px solid #999;border-radius:10px}
 button{width:100%;padding:14px;font-size:18px;margin-top:14px;border:0;border-radius:10px;background:#2563eb;color:#fff}
 #out{white-space:pre-wrap;background:#f3f4f6;border-radius:10px;padding:14px;margin-top:16px;direction:ltr;text-align:left;font-family:monospace;font-size:13px}
+h2{margin-top:36px}
 </style>
 </head>
 <body>
 <h1>רישום חיבור Tesla</h1>
-<p>הדבק כאן את סוד האפליקציה מהרשומה באפליקציית הסיסמאות ולחץ על הכפתור. הסוד נשלח רק ל־Tesla, לא נשמר בדף ולא נשלח לשום מקום אחר.</p>
-<input id="secret" type="password" autocomplete="off" placeholder="App secret">
+<h2>צעד 1: קבלת טוקן מ־Tesla</h2>
+<p>הדבק את סוד האפליקציה ולחץ. ייפתח דף של Tesla עם טקסט ארוך. חפש שם את הערך של access_token והעתק רק אותו, בלי המרכאות.</p>
+<form method="POST" target="_blank" action="https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token">
+<input type="hidden" name="grant_type" value="client_credentials">
+<input type="hidden" name="client_id" value="2eb94011-bf59-4e8b-b94f-171528006cc9">
+<input type="hidden" name="scope" value="openid vehicle_device_data vehicle_cmds vehicle_charging_cmds">
+<input type="hidden" name="audience" value="https://fleet-api.prd.na.vn.cloud.tesla.com">
+<input name="client_secret" type="password" autocomplete="off" placeholder="App secret">
+<button type="submit">קבל טוקן מ־Tesla</button>
+</form>
+<h2>צעד 2: רישום</h2>
+<p>חזור לדף הזה, הדבק כאן את הטוקן שהעתקת ולחץ. הטוקן נשלח רק ל־Tesla ולא נשמר.</p>
+<textarea id="token" rows="4" placeholder="access_token"></textarea>
 <button id="go">רשום אצל Tesla</button>
 <div id="out">ממתין</div>
 <script>
-const CLIENT_ID = "2eb94011-bf59-4e8b-b94f-171528006cc9";
 const out = document.getElementById("out");
 document.getElementById("go").onclick = async () => {
-  const secret = document.getElementById("secret").value.trim();
-  if (!secret) { out.textContent = "No secret entered"; return; }
-  out.textContent = "Requesting partner token...";
+  let token = document.getElementById("token").value.trim();
+  const m = token.match(/"access_token"\s*:\s*"([^"]+)"/);
+  if (m) token = m[1];
+  if (!token) { out.textContent = "No token entered"; return; }
+  out.textContent = "Registering domain...";
   try {
-    const form = new URLSearchParams({
-      grant_type: "client_credentials",
-      client_id: CLIENT_ID,
-      client_secret: secret,
-      scope: "openid vehicle_device_data vehicle_cmds vehicle_charging_cmds",
-      audience: "https://fleet-api.prd.na.vn.cloud.tesla.com"
-    });
-    const t = await fetch("https://fleet-auth.prd.vn.cloud.tesla.com/oauth2/v3/token", {
-      method: "POST",
-      headers: {"Content-Type": "application/x-www-form-urlencoded"},
-      body: form
-    });
-    const tj = await t.json();
-    if (!t.ok || !tj.access_token) {
-      out.textContent = "Token failed HTTP " + t.status + "\n" + JSON.stringify(tj);
-      return;
-    }
-    out.textContent = "Token OK. Registering domain...";
     const r = await fetch("https://fleet-api.prd.na.vn.cloud.tesla.com/api/1/partner_accounts", {
       method: "POST",
-      headers: {"Content-Type": "application/json", "Authorization": "Bearer " + tj.access_token},
+      headers: {"Content-Type": "application/json", "Authorization": "Bearer " + token},
       body: JSON.stringify({domain: "byzo-car.github.io"})
     });
     const rj = await r.json().catch(() => ({}));
-    document.getElementById("secret").value = "";
+    document.getElementById("token").value = "";
     out.textContent = "Register HTTP " + r.status + "\n" + JSON.stringify(rj) +
-      (r.ok ? "\nSUCCESS. Tell Muse it worked." : "\nFAILED. Send Muse this result text only, not the secret.");
+      (r.ok ? "\nSUCCESS. Tell Muse it worked." : "\nFAILED. Send Muse this result text only.");
   } catch (e) {
-    out.textContent = "Error: " + e.message + "\nSend Muse this result text only, not the secret.";
+    out.textContent = "Error: " + e.message + "\nSend Muse this result text only.";
   }
 };
 </script>
